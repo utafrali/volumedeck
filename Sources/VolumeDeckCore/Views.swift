@@ -18,6 +18,7 @@ public struct PopoverView: View {
         }
         .padding(14)
         .frame(width: 340)
+        .background(WindowFitter())
         .environment(\.layoutDirection, model.strings.language.isRightToLeft ? .rightToLeft : .leftToRight)
         .onAppear { model.refresh() }
     }
@@ -282,6 +283,40 @@ private struct AppIcon: View {
 }
 
 // MARK: - Shared parts
+
+/// `frame` resized to `height` with its top edge kept in place.
+func frameFitting(_ frame: NSRect, height: CGFloat) -> NSRect {
+    NSRect(x: frame.minX, y: frame.maxY - height, width: frame.width, height: height)
+}
+
+/// Shrinks the window to its content, keeping the top edge at the menu bar. A `MenuBarExtra` window grows with its
+/// content but never shrinks, which leaves shorter content floating in the middle of the old, taller window.
+private struct WindowFitter: NSViewRepresentable {
+    final class FitView: NSView {
+        override func setFrameSize(_ newSize: NSSize) {
+            super.setFrameSize(newSize)
+            fit()
+        }
+
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            fit()
+        }
+
+        private func fit() {
+            // After the current layout pass: resizing the window inside it would re-enter layout.
+            DispatchQueue.main.async { [weak self] in
+                guard let self, let window = self.window, self.bounds.height > 0 else { return }
+                let chrome = window.frame.height - window.contentLayoutRect.height
+                let fitted = frameFitting(window.frame, height: self.bounds.height + chrome)
+                if abs(fitted.height - window.frame.height) > 0.5 { window.setFrame(fitted, display: true) }
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> FitView { FitView() }
+    func updateNSView(_ view: FitView, context: Context) {}
+}
 
 /// The content's ideal height, at most `maxHeight`. Deliberately ignores the proposed height: the menu bar window
 /// opens at the minimum size, where a flexible scroll area would collapse to zero.

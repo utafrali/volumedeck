@@ -24,4 +24,19 @@ final class PopoverLayoutTests: XCTestCase {
             XCTAssertEqual(height(list(900), proposed: proposed), 440, accuracy: 1)
         }
     }
+
+    /// A menu bar window never shrinks by itself: shorter content must pull it up to the menu bar, not float in it.
+    func testWindowShrinksToItsContentAndKeepsItsTopEdge() {
+        let window = NSWindow(contentRect: NSRect(x: 100, y: 100, width: 340, height: 900),
+                              styleMask: .borderless, backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        let hosting = NSHostingView(rootView: PopoverView(model: AppModel()))
+        hosting.sizingOptions = []   // like the menu bar window: the content does not drive the window's size
+        window.contentView = hosting
+        hosting.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+
+        XCTAssertEqual(window.frame.maxY, 1000, accuracy: 0.5)
+        XCTAssertEqual(window.frame.height, height(PopoverView(model: AppModel()), proposed: 0), accuracy: 1)
+    }
 }
